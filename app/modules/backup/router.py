@@ -100,16 +100,7 @@ def export_database(
             except Exception as e:
                 backup_data["tables"][table_name] = {"error": str(e)}
 
-        # Send success Telegram notification
-        send_backup_telegram_notification(
-            success=True,
-            table_count=len(tables),
-            total_rows=total_rows
-        )
-
         return backup_data
 
     except Exception as e:
-        # Send failure Telegram notification
-        send_backup_telegram_notification(success=False, error_msg=str(e))
         raise HTTPException(status_code=500, detail=str(e))

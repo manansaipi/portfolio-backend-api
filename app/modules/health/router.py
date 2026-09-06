@@ -45,9 +45,6 @@ def keep_alive(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
         
-        # Send Telegram notification
-        send_keep_alive_telegram_notification()
-        
         return {"status": "ok", "database": "connected", "message": "Backend and Database kept alive successfully!"}
     except Exception as e:
         return {"status": "error", "database": str(e)}
