@@ -101,8 +101,18 @@ jobs:
         run: |
           # The VPS key is locked to a forced command (/usr/local/bin/portfolio-deploy): it can
           # only redeploy portfolio-api. The short-lived GITHUB_TOKEN goes over stdin, never argv.
-          printf '%s\n%s\n' "$GHCR_USER" "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key \
-            -o IdentitiesOnly=yes "$SSH_USER@$SSH_HOST" "deploy portfolio"
+          # Some runners can't reach the VPS on the first try (connect timeout). Retry only when
+          # ssh itself fails to connect (exit 255); a failure inside the deploy script is final.
+          for i in 1 2 3 4; do
+            rc=0
+            printf '%s\n%s\n' "$GHCR_USER" "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key \
+              -o IdentitiesOnly=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+              "$SSH_USER@$SSH_HOST" "deploy portfolio" || rc=$?
+            [ "$rc" -ne 255 ] && exit "$rc"
+            echo "SSH connection failed (attempt $i), retrying in $((i*10))s..."
+            sleep $((i*10))
+          done
+          echo "Could not reach the VPS over SSH after 4 attempts"; exit 1
 
       - name: Verify live API
         run: |
