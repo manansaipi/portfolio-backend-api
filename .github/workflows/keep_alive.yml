@@ -14,7 +14,7 @@ jobs:
         run: |
           BACKEND_URL="${{ secrets.BACKEND_URL }}"
           if [ -z "$BACKEND_URL" ]; then
-            BACKEND_URL="https://portofolio-backend-api.fastapicloud.dev"
+            BACKEND_URL="https://api.manansaipi.com"
           fi
           echo "Pinging ${BACKEND_URL}/api/keep-alive..."
           curl -sS "${BACKEND_URL}/api/keep-alive"

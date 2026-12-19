@@ -20,7 +20,7 @@ jobs:
         run: |
           BACKEND_URL="${{ secrets.BACKEND_URL }}"
           if [ -z "$BACKEND_URL" ]; then
-            BACKEND_URL="https://portofolio-backend-api.fastapicloud.dev"
+            BACKEND_URL="https://api.manansaipi.com"
           fi
 
           echo "📦 Exporting database from ${BACKEND_URL}..."

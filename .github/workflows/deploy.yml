@@ -1,0 +1,115 @@
+name: Deploy to VPS
+
+# Every push to main: build the image, smoke-test it against a throwaway MySQL,
+# push it to GHCR, then the VPS pulls it and restarts only `portfolio-api`.
+# Setup and secrets: deploy/README.md
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-portfolio
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/manansaipi/portfolio-backend-api
+  API_URL: https://api.manansaipi.com
+
+jobs:
+  build:
+    name: Build, smoke-test & push image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_DATABASE: ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test (app starts, creates tables, answers)
+        run: |
+          docker run -d --name api --network host \
+            -e DATABASE_URL="mysql+pymysql://root:ci@127.0.0.1:3306/ci?charset=utf8mb4" \
+            -e SECRET_KEY=ci-only -e ALGORITHM=HS256 -e ADMIN_USERNAME=ci -e ADMIN_PASSWORD_HASH=x \
+            "$IMAGE:${{ github.sha }}"
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8000/ && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ >/dev/null || { docker logs api; exit 1; }
+          curl -fsS http://127.0.0.1:8000/api/experiences/ || { docker logs api; exit 1; }
+          echo
+          docker stats --no-stream --format 'Memory at idle: {{.MemUsage}}' api
+          docker rm -f api
+
+      - name: Push image
+        run: docker push --all-tags "$IMAGE"
+
+  deploy:
+    name: Deploy to VPS
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH (pinned host key)
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          [ -n "$SSH_KEY" ] && [ -n "$KNOWN_HOSTS" ] || { echo "SSH_PRIVATE_KEY and SSH_KNOWN_HOSTS secrets must be set"; exit 1; }
+          mkdir -p ~/.ssh
+          umask 077
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Pull new image & restart portfolio-api
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The VPS key is locked to a forced command (/usr/local/bin/portfolio-deploy): it can
+          # only redeploy portfolio-api. The short-lived GITHUB_TOKEN goes over stdin, never argv.
+          printf '%s\n%s\n' "$GHCR_USER" "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes "$SSH_USER@$SSH_HOST" "deploy portfolio"
+
+      - name: Verify live API
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "$API_URL/api/keep-alive" | grep -q '"database":"connected"'; then
+              echo "Live API and database are healthy"; exit 0
+            fi
+            sleep 5
+          done
+          echo "Live API never reported a connected database"; exit 1

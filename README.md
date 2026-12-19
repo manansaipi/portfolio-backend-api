@@ -9,7 +9,7 @@ The backend service for Abdul Mannan Saipi's personal portfolio website, built w
 - **Interactive AI & TTS**: Uses Google Gemini to act as a personal assistant representing Abdul Mannan Saipi, answering questions based on provided context. Also utilizes ElevenLabs for realistic Text-to-Speech generation.
 - **Terminal Logs**: Tracks, filters, and paginates terminal interactions (including AI mode vs. Standard mode) and logs user metadata (IP, Country, Execution Time) for analytics.
 - **Security & Rate Limiting**: Employs JWT-based authentication for admin routes and SlowAPI for rate limiting to prevent abuse.
-- **Relational Database**: Uses SQLAlchemy ORM to manage interactions with the database (SQLite for local/tests, PostgreSQL in production).
+- **Relational Database**: Uses SQLAlchemy ORM to manage interactions with the database (MySQL 8 in production on the VPS; any SQLAlchemy URL locally).
 
 ## Technologies Used
 
@@ -51,7 +51,7 @@ The backend service for Abdul Mannan Saipi's personal portfolio website, built w
    Create a `.env` file in the root directory and add the following keys:
    ```env
    # Database
-   DATABASE_URL=sqlite:///./portfolio.db  # Use PostgreSQL URL in production
+   DATABASE_URL=mysql+pymysql://user:password@127.0.0.1:3306/portfolio_db  # local MySQL, e.g. `docker compose up -d db`
 
    # Security
    SECRET_KEY=your_super_secret_jwt_key
@@ -82,6 +82,16 @@ uvicorn app.main:app --reload
 The API will be accessible at `http://localhost:8000`. 
 Interactive API documentation (Swagger UI) is automatically available at `http://localhost:8000/docs`.
 
+## Production Deployment
+
+Production runs as a small Docker container on the VPS, next to Automatiese, at **https://api.manansaipi.com**.
+Its database is `portfolio_db` on the VPS's MySQL 8 (moved off Aiven in December 2026).
+
+**Every push to `main` deploys automatically** (`.github/workflows/deploy.yml`: build → smoke test → GHCR → VPS → live check).
+To redeploy by hand: `./deploy/deploy.sh`.
+
+Everything else is in [`deploy/README.md`](deploy/README.md): server layout, resource limits, env vars, logs, database access, backups and restore.
+
 ## Project Structure
 
 ```
@@ -95,6 +105,8 @@ backend/
 │   │   └── ...           # (auth, comments, experiences, guestbook, etc.)
 │   └── main.py           # FastAPI application factory and entry point
 ├── tests/                # Pytest unit tests (test_api.py, etc.)
+├── deploy/               # VPS deployment (compose file, nginx block, deploy.sh, docs)
+├── Dockerfile            # Production image
 ├── alembic.ini           # Alembic configuration
 ├── requirements.txt      # Python dependencies
 └── .env                  # Environment variables (not tracked in Git)

@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.git
+.github
+.fastapicloud
+.pytest_cache
+__pycache__
+**/__pycache__
+*.pyc
+tests
+database_backup
+database_backup.json
+portfolio.db
+test.db
+deploy
+docker-compose.yml
