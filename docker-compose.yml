@@ -1,4 +1,6 @@
-version: '3.8'
+# LOCAL DEVELOPMENT ONLY — a MySQL 8 matching production (see README "Local database").
+# Production runs on the VPS: deploy/docker-compose.vps.yml.
+# Port 3310 so it doesn't clash with a system MySQL/MariaDB on 3306 or the prod SSH tunnel on 3307.
 services:
   db:
     image: mysql:8.0
@@ -9,9 +11,14 @@ services:
       MYSQL_USER: portfolio_user
       MYSQL_PASSWORD: portfoliopassword
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3310:3306"
     volumes:
       - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -prootpassword"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
 volumes:
   db_data:

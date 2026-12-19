@@ -86,6 +86,11 @@ docker exec -it automatiese-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" p
 
 From your laptop (DBeaver etc.), use an SSH tunnel: `ssh -L 3307:127.0.0.1:3306 automatiese-admin`, then connect to `127.0.0.1:3307`.
 
+## History
+
+- **2026-12-19:** moved from FastAPI Cloud + Aiven MySQL to this VPS. FastAPI Cloud is shut down; Aiven is scheduled to shut
+  down on 2026-12-21. The `keep_alive.yml` workflow, which only kept those free services awake, was removed.
+
 ## Backups
 
 The `Daily Database Backup` GitHub Action calls `GET /api/backup/export` every night and stores an encrypted copy in this repo's Releases.

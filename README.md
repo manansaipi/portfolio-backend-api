@@ -51,7 +51,7 @@ The backend service for Abdul Mannan Saipi's personal portfolio website, built w
    Create a `.env` file in the root directory and add the following keys:
    ```env
    # Database
-   DATABASE_URL=mysql+pymysql://user:password@127.0.0.1:3306/portfolio_db  # local MySQL, e.g. `docker compose up -d db`
+   DATABASE_URL=mysql+pymysql://portfolio_user:portfoliopassword@127.0.0.1:3310/portfolio_db?charset=utf8mb4  # local MySQL, see "Local database"
 
    # Security
    SECRET_KEY=your_super_secret_jwt_key
@@ -67,6 +67,21 @@ The backend service for Abdul Mannan Saipi's personal portfolio website, built w
    ELEVENLABS_API_KEY_2=optional_backup_elevenlabs_key
    ELEVENLABS_API_KEY_3=optional_backup_elevenlabs_key
    ```
+   Keep production values out of the active lines. If you want them for reference, add them at the bottom as a
+   commented block headed `PRODUCTION` (the live copy is `/opt/portfolio/.env` on the VPS).
+
+5. **Local database:**
+   `docker-compose.yml` runs a MySQL 8 matching production on `127.0.0.1:3310` (3306 is left for a system MySQL/MariaDB,
+   3307 for the production SSH tunnel):
+   ```bash
+   docker compose up -d db
+   ```
+   Load (or refresh) it with a copy of the production data:
+   ```bash
+   ssh automatiese-admin 'docker exec automatiese-mysql sh -c "mysqldump -uroot -p\"\$MYSQL_ROOT_PASSWORD\" --single-transaction --set-gtid-purged=OFF --no-tablespaces portfolio_db"' \
+     | docker exec -i portfolio_mysql mysql -uportfolio_user -pportfoliopassword portfolio_db
+   ```
+   This overwrites the local tables. Production is never written to.
 
 ## Running the Application
 
